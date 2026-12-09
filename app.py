@@ -5,6 +5,7 @@ from dotenv import load_dotenv
 from flasgger import Swagger
 from flask import Flask, request, jsonify
 from face_engine import  set_credential, FaceRecognition
+from retention import delete_user_face_data, start_daily_cleanup, token_is_valid
 from flask_cors import CORS
 logging.basicConfig(
                 filename="antispoof_errors.log",
@@ -18,6 +19,7 @@ load_dotenv()
 app = Flask(__name__)
 swagger = Swagger(app)
 CORS(app, origins=os.getenv('WHITELISTED_URLS', "").split(','))
+start_daily_cleanup()
 
 save_path = os.path.join(os.getcwd(), 'shape_predictor_68_face_landmarks.dat')
 if not os.path.isfile(save_path):
@@ -144,6 +146,29 @@ def verify():
     t2 = time.time()
     logging.debug(f"TIME TAKEN TO CHECKIN: {t2-t1}")
     return dict(error=error, message=message, traceback=traceback)
+
+@app.route("/delete-user-data", methods=['POST'])
+def delete_user_data():
+    """Delete a worker's face data
+    Removes enrolment and check-in frames, error videos and encodings. Needs the header Authorization: Bearer <FACE_SERVICE_TOKEN>.
+    ---
+    parameters:
+      - name: username
+        type: string
+        required: true
+    responses:
+      200:
+        description: "Face data deleted"
+      401:
+        description: "Missing or wrong token"
+    """
+    if not token_is_valid(request.headers.get("Authorization", "").removeprefix("Bearer ")):
+        return jsonify(error=True, message="Unauthorized", traceback=""), 401
+    try:
+        delete_user_face_data((request.get_json(silent=True) or {}).get("username"))
+    except ValueError as e:
+        return jsonify(error=True, message=str(e), traceback=""), 400
+    return dict(error=False, message="Face data deleted", traceback="")
 
 @app.route('/shape-model-download', methods=['GET'])
 def download_file():
