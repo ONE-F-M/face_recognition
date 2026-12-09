@@ -591,6 +591,7 @@ class FaceRecognition:
    
     
     def verify(self):
+        video_path = None
         try:
             """
                 Verify that the video received passes the anti spoof liveliness check
@@ -602,7 +603,6 @@ class FaceRecognition:
             time2 = time.time()
             logging.debug(f"Liveliness Time Taken : {time2 - time1} seconds")
             if not status:
-            #    os.remove(video_path) if os.path.isfile(video_path) else None
                return True, message, traceback
             
             
@@ -664,7 +664,6 @@ class FaceRecognition:
             # Iterate over each image in folder Fc
             time4 = time.time()
             logging.debug(f"Verification Time Taken : {time4 - time3} seconds")
-            os.remove(video_path) if os.path.isfile(video_path) else None
             # shutil.rmtree(checkin_image_folder, ignore_errors=True) if os.path.exists(checkin_image_folder) else None
             
             if match_count >= unmatched_count:
@@ -677,6 +676,9 @@ class FaceRecognition:
         except Exception as e:
             logging.error("Exception while checking", exc_info=True)
             return True, str(e), f"{format_exc()}"
+        finally:
+            if video_path and os.path.isfile(video_path):
+                os.remove(video_path)
     
     @staticmethod
     def anti_spoof_liveliness(file_path: str,username: str):
